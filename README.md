@@ -9,6 +9,7 @@ A microservice for managing personal trainer bookings. The service allows gym me
 - `GET /api/TrainerBooking` - Get all bookings (Admin, Trainer)
 - `GET /api/TrainerBooking/{bookingId}` - Get a specific booking
 - `GET /api/TrainerBooking/member/{memberId}` - Get all bookings for a specific member
+- `GET /api/TrainerBooking/trainer/{trainerId}` - Get all bookings for a specific trainer
 
 
 ## Technologies
