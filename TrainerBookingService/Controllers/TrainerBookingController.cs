@@ -25,6 +25,7 @@ public class TrainerBookingController : ControllerBase
         _httpClientFactory = httpClientFactory;
     }
 
+
     [Authorize]
     [HttpPost]
     [ProducesResponseType(StatusCodes.Status201Created)]
@@ -32,77 +33,94 @@ public class TrainerBookingController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
-public async Task<IActionResult> CreateBooking([FromBody] TrainerBookingDto bookingDto)
-{
-    _logger.LogInformation("Called {function} endpoint", nameof(CreateBooking));
-
-    var userIdClaim = User.Claims.FirstOrDefault(c => c.Type == ClaimTypes.NameIdentifier);
-    if (userIdClaim == null)
+    public async Task<IActionResult> CreateBooking([FromBody] TrainerBookingDto bookingDto)
     {
-        _logger.LogError("MemberId claim not found in token");
-        return Unauthorized();
-    }
-    var memberId = int.Parse(userIdClaim.Value);
-    
-    if (bookingDto.TrainerId <= 0)
-    {
-        _logger.LogInformation("CreateBooking called with invalid trainerId");
-        return BadRequest("Invalid trainerId");
-    }
+        _logger.LogInformation("Called {function} endpoint", nameof(CreateBooking));
 
-    if (bookingDto.StartTime >= bookingDto.EndTime)
-    {
-        _logger.LogInformation("CreateBooking called with invalid time range");
-        return BadRequest("StartTime must be before EndTime");
-    }
+        var isAdminOrTrainer = User.IsInRole("Admin") || User.IsInRole("Trainer");
 
-    var token = Request.Headers["Authorization"].ToString().Replace("Bearer ", "");
+        int memberId;
+        if (isAdminOrTrainer)
+        {
+            if (bookingDto.MemberId <= 0)
+            {
+                _logger.LogInformation("CreateBooking called with invalid memberId");
+                return BadRequest("Invalid memberId");
+            }
 
-    var userClient = _httpClientFactory.CreateClient("userService");
-    userClient.DefaultRequestHeaders.Authorization =
-        new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
-    var memberResponse = await userClient.GetAsync($"api/Member/{memberId}");
-    if (!memberResponse.IsSuccessStatusCode)
-    {
-        _logger.LogInformation("Member {MemberId} not found in UserService", memberId);
-        return NotFound($"Member {memberId} not found");
-    }
+            memberId = bookingDto.MemberId;
+        }
+        else
+        {
+            var userIdClaim = User.Claims.FirstOrDefault(c => c.Type == ClaimTypes.NameIdentifier);
+            if (userIdClaim == null)
+            {
+                _logger.LogError("MemberId claim not found in token");
+                return Unauthorized();
+            }
 
-    var membershipClient = _httpClientFactory.CreateClient("membershipService");
-    membershipClient.DefaultRequestHeaders.Authorization =
-        new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
-    var membershipResponse = await membershipClient.GetAsync($"api/MemberSubscription/{memberId}");
-           if (!membershipResponse.IsSuccessStatusCode)
-    {
-        _logger.LogInformation("Member {MemberId} has no active membership", memberId);
-        return BadRequest($"Member {memberId} has no active membership");
-    }
-           
-    var overlaps = await _trainerBookingRepository.BookingOverlaps(
-        bookingDto.TrainerId, bookingDto.StartTime, bookingDto.EndTime);
-    if (overlaps)
-    {
-        _logger.LogInformation("Trainer {TrainerId} already has a booking in this time slot", bookingDto.TrainerId);
-        return Conflict("Trainer is already booked in this time slot");
-    }
+            memberId = int.Parse(userIdClaim.Value);
+        }
 
-    var booking = await _trainerBookingRepository.CreateBooking(
-        memberId,
-        bookingDto.TrainerId,
-        bookingDto.StartTime,
-        bookingDto.EndTime);
+        if (bookingDto.TrainerId <= 0)
+        {
+            _logger.LogInformation("CreateBooking called with invalid trainerId");
+            return BadRequest("Invalid trainerId");
+        }
 
-    if (booking == null)
-    {
-        _logger.LogError("CreateBooking failed for memberId {MemberId} and trainerId {TrainerId}",
+        if (bookingDto.StartTime >= bookingDto.EndTime)
+        {
+            _logger.LogInformation("CreateBooking called with invalid time range");
+            return BadRequest("StartTime must be before EndTime");
+        }
+
+        var token = Request.Headers["Authorization"].ToString().Replace("Bearer ", "");
+
+        var userClient = _httpClientFactory.CreateClient("userService");
+        userClient.DefaultRequestHeaders.Authorization =
+            new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+        var memberResponse = await userClient.GetAsync($"api/Member/{memberId}");
+        if (!memberResponse.IsSuccessStatusCode)
+        {
+            _logger.LogInformation("Member {MemberId} not found in UserService", memberId);
+            return NotFound($"Member {memberId} not found");
+        }
+
+        var membershipClient = _httpClientFactory.CreateClient("membershipService");
+        membershipClient.DefaultRequestHeaders.Authorization =
+            new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+        var membershipResponse = await membershipClient.GetAsync($"api/MemberSubscription/{memberId}");
+        if (!membershipResponse.IsSuccessStatusCode)
+        {
+            _logger.LogInformation("Member {MemberId} has no active membership", memberId);
+            return BadRequest($"Member {memberId} has no active membership");
+        }
+
+        var overlaps = await _trainerBookingRepository.BookingOverlaps(
+            bookingDto.TrainerId, bookingDto.StartTime, bookingDto.EndTime);
+        if (overlaps)
+        {
+            _logger.LogInformation("Trainer {TrainerId} already has a booking in this time slot", bookingDto.TrainerId);
+            return Conflict("Trainer is already booked in this time slot");
+        }
+
+        var booking = await _trainerBookingRepository.CreateBooking(
+            memberId,
+            bookingDto.TrainerId,
+            bookingDto.StartTime,
+            bookingDto.EndTime);
+
+        if (booking == null)
+        {
+            _logger.LogError("CreateBooking failed for memberId {MemberId} and trainerId {TrainerId}",
+                memberId, bookingDto.TrainerId);
+            return StatusCode(500, "Failed to create booking");
+        }
+
+        _logger.LogInformation("Booking created for memberId {MemberId} and trainerId {TrainerId}",
             memberId, bookingDto.TrainerId);
-        return StatusCode(500, "Failed to create booking");
+        return Created($"/api/TrainerBooking/{booking.BookingId}", booking);
     }
-
-    _logger.LogInformation("Booking created for memberId {MemberId} and trainerId {TrainerId}",
-        memberId, bookingDto.TrainerId);
-    return Created($"/api/TrainerBooking/{booking.BookingId}", booking);
-}
 
     [Authorize]
     [HttpDelete]
@@ -221,6 +239,34 @@ public async Task<IActionResult> CreateBooking([FromBody] TrainerBookingDto book
             _logger.LogInformation("Member {MemberId} tried to access bookings for member {TargetMemberId}", userIdClaim.Value, memberId);
             return Forbid();
         }
+        return Ok(bookings);
+    }
+    
+    [Authorize(Roles = "Admin,Trainer")]
+    [HttpGet]
+    [Route("trainer/{trainerId:int}")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetBookingsByTrainer(int trainerId)
+    {
+        _logger.LogInformation("Called {function} endpoint", nameof(GetBookingsByTrainer));
+
+        if (trainerId <= 0)
+        {
+            _logger.LogInformation("GetBookingsByTrainer called with invalid trainerId");
+            return BadRequest("Invalid trainerId");
+        }
+
+        var bookings = await _trainerBookingRepository.GetBookingsByTrainer(trainerId);
+    
+        if (!bookings.Any())
+        {
+            _logger.LogInformation("No bookings found for trainerId {TrainerId}", trainerId);
+            return NotFound($"No bookings found for trainer {trainerId}");
+        }
+
         return Ok(bookings);
     }
 }

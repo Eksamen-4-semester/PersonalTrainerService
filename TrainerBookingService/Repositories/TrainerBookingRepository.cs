@@ -77,7 +77,7 @@ public class TrainerBookingRepository : ITrainerBookingRepository
             return null;
         }
     }
-    
+
     private async Task<int> GetMaxId()
     {
         var sort = Builders<TrainerBooking>.Sort.Descending("_id");
@@ -85,7 +85,7 @@ public class TrainerBookingRepository : ITrainerBookingRepository
             .Sort(sort).Limit(1).FirstOrDefaultAsync();
         return result?.BookingId ?? 0;
     }
-    
+
     public async Task<IEnumerable<TrainerBooking>> GetBookingsByMember(int memberId)
     {
         _logger.LogDebug("GetBookingsByMember called from {Repo}", nameof(TrainerBookingRepository));
@@ -100,11 +100,12 @@ public class TrainerBookingRepository : ITrainerBookingRepository
             return Enumerable.Empty<TrainerBooking>();
         }
     }
+
     public async Task<bool> BookingOverlaps(int trainerId, DateTime startTime, DateTime endTime)
     {
         var utcStart = startTime.ToUniversalTime();
         var utcEnd = endTime.ToUniversalTime();
-    
+
         var filter = Builders<TrainerBooking>.Filter.And(
             Builders<TrainerBooking>.Filter.Eq(x => x.TrainerId, trainerId),
             Builders<TrainerBooking>.Filter.Lt(x => x.StartTime, utcEnd),
@@ -112,5 +113,20 @@ public class TrainerBookingRepository : ITrainerBookingRepository
         );
         var count = await _trainerBookingCollection.CountDocumentsAsync(filter);
         return count > 0;
+    }
+
+    public async Task<IEnumerable<TrainerBooking>> GetBookingsByTrainer(int trainerId)
+    {
+        _logger.LogDebug("GetBookingsByTrainer called from {Repo}", nameof(TrainerBookingRepository));
+        try
+        {
+            var filter = Builders<TrainerBooking>.Filter.Eq(x => x.TrainerId, trainerId);
+            return await _trainerBookingCollection.Find(filter).ToListAsync();
+        }
+        catch (Exception e)
+        {
+            _logger.LogError(e, "GetBookingsByTrainer failed for trainerId {TrainerId}", trainerId);
+            return Enumerable.Empty<TrainerBooking>();
+        }
     }
 }

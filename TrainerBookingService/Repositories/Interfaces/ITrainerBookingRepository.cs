@@ -9,6 +9,6 @@ public interface ITrainerBookingRepository
     Task<IEnumerable<TrainerBooking>> GetAllBookings();
     Task<TrainerBooking> GetBooking(int bookingId);
     Task<IEnumerable<TrainerBooking>> GetBookingsByMember(int memberId);
+    Task<IEnumerable<TrainerBooking>> GetBookingsByTrainer(int trainerId);
     Task<bool> BookingOverlaps(int trainerId, DateTime startTime, DateTime endTime);
-
 }
