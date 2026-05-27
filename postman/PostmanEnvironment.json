@@ -1,5 +1,5 @@
 {
-	"id": "056e37e7-5e61-4f3a-b6a8-3884b223ae36",
+	"id": "3201fa11-6f82-4188-8561-4ce7c5721fca",
 	"name": "IntegrationTestEnv",
 	"values": [
 		{
@@ -27,7 +27,13 @@
 			"enabled": true
 		},
 		{
-			"key": "JWT",
+			"key": "MEMBER_JWT",
+			"value": "",
+			"type": "default",
+			"enabled": true
+		},
+		{
+			"key": "TRAINER_JWT",
 			"value": "",
 			"type": "default",
 			"enabled": true
@@ -35,6 +41,6 @@
 	],
 	"color": null,
 	"_postman_variable_scope": "environment",
-	"_postman_exported_at": "2026-05-20T11:40:17.152Z",
-	"_postman_exported_using": "Postman/12.11.3"
+	"_postman_exported_at": "2026-05-27T19:15:54.806Z",
+	"_postman_exported_using": "Postman/12.11.4"
 }
