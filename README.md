@@ -20,3 +20,6 @@ A microservice for managing personal trainer bookings. The service allows gym me
 - **NLog**
 - **VaultSharp**
 - **Docker**
+- **Loki**
+- **JWT Authentication**
+- **Role-Based Authorization**
